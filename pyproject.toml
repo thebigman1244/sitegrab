@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sitegrab"
+version = "1.0.0"
+description = "Save a complete, offline-fidelity copy of any web page or whole site from the terminal."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "sitegrab contributors" }]
+keywords = ["archive", "scraper", "mirror", "offline", "warc", "crawler", "playwright"]
+classifiers = [
+  "Environment :: Console",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: System :: Archiving",
+]
+dependencies = [
+  "httpx[http2,brotli,zstd]>=0.27",
+  "beautifulsoup4>=4.12",
+  "h2>=4.1",
+  "brotli>=1.1",
+  "zstandard>=0.22",
+]
+
+[project.optional-dependencies]
+render = ["playwright>=1.44"]
+media = ["yt-dlp>=2024.4.9"]
+lxml = ["lxml>=5"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.4", "build>=1"]
+
+[project.scripts]
+sitegrab = "sitegrab.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/thebigman1244/sitegrab"
+Issues = "https://github.com/thebigman1244/sitegrab/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sitegrab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]
