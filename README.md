@@ -1,84 +1,101 @@
-# sitegrab
+# SiteGrab
 
 [![CI](https://github.com/thebigman1244/sitegrab/actions/workflows/ci.yml/badge.svg)](https://github.com/thebigman1244/sitegrab/actions/workflows/ci.yml)
 
-Save a web page — or an entire site — to disk exactly as it renders, then open it offline.
-HTML, CSS, images, fonts, scripts, iframes, lazy-loaded media, and video all come down with
-it. Links are rewritten to relative paths so the copy stands alone.
+Save a rendered web page for offline viewing or follow links to archive a site.
+SiteGrab runs JavaScript in Chromium before saving the page. Features like login and search may still need the original server.
 
-Works on macOS, Windows and Linux from one command.
+- **Simple** — Launch SiteGrab, paste a URL and press Enter to save one page.
+- **Advanced** — Run `sitegrab example.com --mode site --depth 2 --max-pages 20` to customize a capture.
 
+## Windows setup
+
+Install [Python for Windows](https://www.python.org/downloads/windows/) if needed. Python 3.12 works well. Select **Add Python to PATH** if offered. Then choose **one** of the two methods below.
+
+### Option 1. Clone with Git
+
+1. Install [Git for Windows](https://git-scm.com/download/win) if needed.
+2. Open the folder where you want to keep SiteGrab in File Explorer. Type `powershell` in the address bar and press Enter.
+3. Copy and run each line below in order. The first command downloads the project into a new folder named `sitegrab`. The second opens that folder in PowerShell.
+
+```powershell
+git clone https://github.com/thebigman1244/sitegrab.git
+cd sitegrab
+.\Setup.bat
 ```
-sitegrab https://example.com
+
+4. Wait for **Setup complete**, then press any key. Run the following command in the same window.
+
+```powershell
+.\SiteGrab.bat
 ```
 
-## What it does
+5. Type `example.com` or paste your own URL and press Enter. Next time, just double-click **SiteGrab.bat** in the sitegrab folder.
 
-- Drives a real headless Chromium, so the saved HTML is the **post-JavaScript DOM**, not the
-  server's skeleton. Single-page apps save the way they look.
-- Writes every asset it finds: stylesheets, images, `srcset` variants, fonts, lazy `data-src`
-  attributes, CSS `url()` and `@import` targets, media fragments.
-- Remuxes HLS/DASH streams to mp4 with ffmpeg, and hands player pages to yt-dlp when the
-  player hides the stream.
-- Rewrites every reference to a local relative path, and strips SRI/CORS attributes that
-  would break offline.
-- Keeps a fidelity bundle: raw post-JS HTML, full-page screenshot, MHTML, optional computed
-  styles per node, and a PDF.
-- Writes a WARC 1.1 archive, a hashed manifest, and a report of exactly what failed.
-- Ships a preview server with byte-range support so `<video>` seeking works locally.
+### Option 2. Download a ZIP without Git
 
-## Install
+1. [Download SiteGrab as a ZIP](https://github.com/thebigman1244/sitegrab/archive/refs/heads/main.zip) or choose **Code → Download ZIP** on GitHub.
+2. Right-click the ZIP, choose **Extract All** and open the extracted folder containing `Setup.bat`.
+3. Double-click **Setup.bat** once. Leave it open while it installs the Python packages and Chromium. Wait for **Setup complete**.
+4. Double-click **SiteGrab.bat**, paste a URL and press Enter. Next time, repeat only this step.
 
-Requires Python 3.9+.
+If Windows hides extensions, look for **Setup** and **SiteGrab** with type **Windows Batch File**.
+
+## macOS and Linux setup
+
+1. Install Python 3.12 and Git if needed. Check with `python3 --version` and `git --version`. Debian and Ubuntu may also need `python3-venv`.
+2. Open Terminal in the directory where you want to keep SiteGrab. Run each line in order. The first line clones (downloads) the project and the second enters its folder.
 
 ```sh
-# macOS / Linux
-python3 -m pip install "sitegrab[render]"
-sitegrab install-deps
-
-# Windows (PowerShell)
-py -m pip install "sitegrab[render]"
-py -m sitegrab install-deps
+git clone https://github.com/thebigman1244/sitegrab.git
+cd sitegrab
+bash scripts/install.sh
+. .venv/bin/activate
+sitegrab
 ```
 
-Or from a clone, without installing:
+3. Paste a website address and press Enter. In a new terminal, return to the sitegrab folder and repeat the last two commands.
+
+If Chromium reports missing system libraries on Linux, run `python -m playwright install-deps chromium` with the environment active. This may require administrator privileges.
+
+## Find your saved page
+
+The prompt accepts `example.com` or a full URL. Press Enter without typing anything to cancel.
+Look under the displayed save location for a new folder like `example.com-20260101-120000`.
+Open **index.html** inside it. If the page needs JavaScript to load data, use the local preview server below.
+
+## Advanced usage
+
+On Windows, open the folder containing SiteGrab.bat in File Explorer, type `powershell` in the address bar and press Enter.
+Use `.\SiteGrab.bat` instead of `sitegrab` in the examples. For instance, try `.\SiteGrab.bat example.com --out ./copy`.
 
 ```sh
-python3 -m pip install -e ".[render]"
-```
+# Save one page to a folder named copy
+sitegrab example.com --out ./copy
 
-There is also a bootstrap script per platform that does the whole setup in a venv:
+# Check the saved files and preview them locally. Press Ctrl+C to stop.
+sitegrab verify ./copy
+sitegrab serve ./copy --open
 
-```sh
-./scripts/install.sh          # macOS / Linux
-powershell -File scripts/install.ps1   # Windows
-```
+# Follow links up to two levels deep, saving at most 20 pages
+sitegrab https://example.com/docs --mode site --depth 2 --max-pages 20
 
-`sitegrab install-deps` fetches the Playwright Chromium build plus ffmpeg and yt-dlp.
-Skip it and `sitegrab` still runs in `--mode static`.
+# Include a PDF
+sitegrab example.com --pdf
 
-### Per platform
-
-| | macOS | Windows | Linux |
-|---|---|---|---|
-| Python | `brew install python` | [python.org](https://www.python.org/downloads/) or `winget install Python.Python.3.12` | `sudo apt install python3 python3-pip` |
-| Browser engine | `pip install "sitegrab[render]" && sitegrab install-deps` | same | same (needs `--with-deps` extras, handled by the installer) |
-| ffmpeg | `brew install ffmpeg` | `winget install Gyan.FFmpeg` | `sudo apt install ffmpeg` |
-| Open a saved page | `sitegrab serve . --open` | same | same |
-
-## Usage
-
-```sh
-sitegrab example.com                       # one page, rendered, with all its assets
-sitegrab https://example.com/docs --mode site --depth 3 --max-pages 80
-sitegrab https://example.com --out ./copy --pdf --computed-styles
-sitegrab https://example.com --cookie "session=abc" --wait-for "#app"
-sitegrab serve ./example.com-20260101-120000 --open
-sitegrab verify ./example.com-20260101-120000
+# Check your installation or see all capture flags
 sitegrab doctor
+sitegrab grab --help
 ```
 
-`grab` is the default command, so the bare URL form works.
+Quote URLs containing shell characters such as `&`. Both `sitegrab URL` and `sitegrab grab URL` skip the prompt.
+
+### Troubleshooting
+
+- **Python missing** — Install Python, reopen the terminal and rerun setup.
+- **Chromium missing** — Rerun setup while connected to the internet. To save raw HTML without JavaScript, try `sitegrab example.com --mode static`.
+- **FFmpeg missing** — Ordinary pages still work. For HLS or DASH video, install FFmpeg with `winget install Gyan.FFmpeg` on Windows, `brew install ffmpeg` on macOS or your Linux package manager. Restart the terminal afterward.
+- **Missing assets** — Check the saved folder's `_report` directory. Retry with the same URL and output path plus `--resume`.
 
 ### Modes
 
@@ -142,6 +159,21 @@ Use `--strict` in scripts to also fail on missing files.
 - Sites behind aggressive bot protection (Cloudflare "under attack" mode) answer 403 to bursts
   of asset requests. Those files are queued and retried at the end of the run; if some still
   fail, add `--delay 0.3` and re-run with `--resume`.
+
+## What it does
+
+- Drives a real headless Chromium, so the saved HTML is the **post-JavaScript DOM**, not the
+  server's skeleton. Single-page apps save the way they look.
+- Writes every asset it finds: stylesheets, images, `srcset` variants, fonts, lazy `data-src`
+  attributes, CSS `url()` and `@import` targets, media fragments.
+- Remuxes HLS/DASH streams to mp4 with ffmpeg, and hands player pages to yt-dlp when the
+  player hides the stream.
+- Rewrites every reference to a local relative path, and strips SRI/CORS attributes that
+  would break offline.
+- Keeps a fidelity bundle: raw post-JS HTML, full-page screenshot, MHTML, optional computed
+  styles per node, and a PDF.
+- Writes a WARC 1.1 archive, a hashed manifest, and a report of exactly what failed.
+- Ships a preview server with byte-range support so `<video>` seeking works locally.
 
 ## Development
 

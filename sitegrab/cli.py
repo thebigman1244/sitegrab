@@ -8,6 +8,7 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import __version__
 from .config import Config
@@ -21,6 +22,8 @@ from .server import serve
 from .urlmap import normalize
 
 EXAMPLES = """examples
+  sitegrab                 (prompt for a website in a terminal)
+  sitegrab grab --help     (all download options)
   sitegrab example.com
   sitegrab https://example.com/docs --mode site --depth 3 --max-pages 80
   sitegrab https://example.com --mode static --out ./copy
@@ -151,7 +154,7 @@ def _cookies(args) -> str | None:
 
 
 def _config(args) -> Config:
-    url = args.url if supports_netloc(args.url) else f"https://{args.url}"
+    url = _website(args.url)
     out = args.out or _default_out(url)
     depth = max(args.depth, 0)
     if args.mode == "site" and depth == 0:
@@ -209,8 +212,34 @@ def _config(args) -> Config:
     return cfg
 
 
-def supports_netloc(url: str) -> bool:
-    return url.startswith(("http://", "https://"))
+def _website(value: str) -> str:
+    value = value.strip()
+    url = value if value.lower().startswith(("http://", "https://")) else f"https://{value}"
+    try:
+        parts = urlsplit(url)
+        if (not parts.hostname or parts.hostname.startswith("-") or parts.port == 0
+                or any(c.isspace() for c in parts.netloc)
+                or ("://" in value.split("?", 1)[0] and url != value)):
+            raise ValueError
+    except ValueError:
+        raise ScopeError("Enter a website like example.com or https://example.com/docs.") from None
+    return parts.scheme + url[url.index(":"):]
+
+
+def _prompt_url() -> str | None:
+    print("SiteGrab | Save one page for offline viewing")
+    print(f"Save location: {Path.cwd()}")
+    print("For custom options, run sitegrab grab --help.")
+    while True:
+        try:
+            value = input("Website URL (Enter to cancel): ").strip()
+            if not value:
+                return None
+            return _website(value)
+        except ScopeError as exc:
+            print(exc)
+        except EOFError:
+            return None
 
 
 def run_grab(args) -> int:
@@ -273,7 +302,7 @@ def run_grab(args) -> int:
         if result.stopped:
             log.warn("run was stopped early; use --resume to finish")
         log.info("")
-        log.info(f"{CYAN}open it{RESET} sitegrab serve {cfg.out_dir}")
+        log.info(f"{CYAN}open it{RESET} sitegrab serve \"{cfg.out_dir}\"")
         log.info(f"{DIM}files{RESET}  {cfg.out_dir}")
         for note in CAVEATS[:2]:
             log.detail(note)
@@ -318,6 +347,15 @@ def run_install(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv and sys.stdin is not None and sys.stdin.isatty():
+        try:
+            url = _prompt_url()
+        except KeyboardInterrupt:
+            print()
+            return 130
+        if not url:
+            return 0
+        argv = ["grab", url]
     if argv and not argv[0].startswith("-") and argv[0] not in {"grab", "serve", "verify", "doctor", "install-deps"}:
         argv.insert(0, "grab")
 

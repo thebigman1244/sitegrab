@@ -22,4 +22,4 @@ fi
 
 echo
 echo "ready. activate with: . .venv/bin/activate"
-echo "try: sitegrab --help"
+echo "try: sitegrab"
