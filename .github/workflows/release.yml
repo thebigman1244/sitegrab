@@ -7,17 +7,14 @@ on:
 permissions:
   contents: write
 
-env:
-  PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
-
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: "3.12"
       - name: Verify tag matches version
@@ -26,14 +23,42 @@ jobs:
           echo "package=$version tag=${GITHUB_REF_NAME#v}"
           test "v$version" = "$GITHUB_REF_NAME"
       - run: python -m pip install -U pip build && python -m build
-      - name: Checksums
-        run: cd dist && sha256sum ./* > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: |
-            dist/*
+      - name: Prepare downloads and checksums
+        run: |
+          mkdir downloads
+          git archive --format=zip --prefix=sitegrab/ HEAD -o downloads/sitegrab.zip
+          cp dist/*.whl dist/*.tar.gz downloads/
+          cd downloads
+          sha256sum *.whl *.tar.gz *.zip > SHA256SUMS.txt
+      - name: Scan with ClamAV
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --recursive --infected --alert-exceeds-max=yes downloads/
+      - name: VirusTotal release reports
+        env:
+          VT_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          if [[ -z "$VT_API_KEY" ]]; then
+            echo "::warning::VirusTotal skipped because VIRUSTOTAL_API_KEY is missing"
+            exit 0
+          fi
+          bash scripts/virustotal.sh downloads/*.whl downloads/*.tar.gz downloads/*.zip
+      - name: Publish verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd downloads && sha256sum --check SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes downloads/*
+      - name: Check PyPI configuration
+        id: pypi
+        env:
+          TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          if [[ -n "$TOKEN" ]]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; fi
       - uses: pypa/gh-action-pypi-publish@release/v1
-        if: env.PYPI_TOKEN != ''
+        if: steps.pypi.outputs.enabled == 'true'
         with:
           password: ${{ secrets.PYPI_API_TOKEN }}

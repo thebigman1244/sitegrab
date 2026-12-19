@@ -1,6 +1,9 @@
 # SiteGrab
 
 [![CI](https://github.com/thebigman1244/sitegrab/actions/workflows/ci.yml/badge.svg)](https://github.com/thebigman1244/sitegrab/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/thebigman1244/sitegrab/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/thebigman1244/sitegrab/actions/workflows/codeql.yml)
+[![ClamAV](https://github.com/thebigman1244/sitegrab/actions/workflows/malware.yml/badge.svg?branch=main)](https://github.com/thebigman1244/sitegrab/actions/workflows/malware.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/thebigman1244/sitegrab/badge)](https://scorecard.dev/viewer/?uri=github.com/thebigman1244/sitegrab)
 
 Save a rendered web page for offline viewing or follow links to archive a site.
 SiteGrab runs JavaScript in Chromium before saving the page. Features like login and search may still need the original server.
